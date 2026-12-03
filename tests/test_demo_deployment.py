@@ -17,12 +17,13 @@ SETTINGS = {'deployment': {'mode': 'shared_demo', 'public_origin': 'https://qc.e
 
 class DeploymentTests(unittest.TestCase):
     def test_local_stays_local(self):
-        check_request({}, 8769, {'Host': '127.0.0.1:8769'})
+        check_request({}, 8769, {'Host': '127.0.0.1:8769'}, method='GET', path='/')
         with self.assertRaises(PermissionError):
-            check_request({}, 8769, {'Host': 'qc.example.org'})
+            check_request({}, 8769, {'Host': 'qc.example.org'}, method='GET', path='/')
 
     def test_exact_origin_and_host(self):
-        check_request(SETTINGS, 8769, {'Host': 'qc.example.org', 'Origin': 'https://qc.example.org'})
+        check_request(SETTINGS, 8769, {'Host': 'qc.example.org', 'Origin': 'https://qc.example.org'},
+                      method='GET', path='/')
         for headers in (
                 {'Host': 'qc.example.org.evil.test'},
                 {'Host': 'qc.example.org', 'Origin': 'http://qc.example.org'},
@@ -31,7 +32,7 @@ class DeploymentTests(unittest.TestCase):
                 {'Host': '127.0.0.1:8769', 'Origin': 'https://qc.example.org'},
                 {'Host': 'other', 'X-Forwarded-Host': 'qc.example.org'}):
             with self.subTest(headers=headers), self.assertRaises(PermissionError):
-                check_request(SETTINGS, 8769, headers)
+                check_request(SETTINGS, 8769, headers, method='GET', path='/')
 
     def test_configuration_rejects_ambiguous_addresses(self):
         for origin in ('*', 'https://qc.example.org/', 'https://a@qc.example.org',

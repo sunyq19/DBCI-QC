@@ -31,7 +31,7 @@ def deployment(settings):
     return {'mode': mode, 'public_origin': origin, 'reserve_gib': reserve}
 
 
-def check_request(settings, port, headers):
+def check_request(settings, port, headers, *, method, path):
     config = deployment(settings)
     origins = {f'http://127.0.0.1:{port}', f'http://localhost:{port}'}
     if config['mode'] == 'shared_demo':
@@ -44,7 +44,11 @@ def check_request(settings, port, headers):
     if origin and (origin not in origins or urlsplit(origin).netloc != host):
         raise PermissionError('只接受本工作台发起的请求。')
     if headers.get('Sec-Fetch-Site') == 'cross-site':
-        raise PermissionError('不接受跨站请求。')
+        opens_home = (method == 'GET' and path == '/' and
+                      headers.get('Sec-Fetch-Mode') == 'navigate' and
+                      headers.get('Sec-Fetch-Dest') == 'document')
+        if not opens_home:
+            raise PermissionError('不接受跨站请求。')
 
 
 class DemoCapacityError(ValueError):

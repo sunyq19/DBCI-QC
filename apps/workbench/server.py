@@ -631,9 +631,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(args) > 1 and str(args[1]).startswith('5'):
             super().log_message(fmt, *args)
 
-    def check_local(self):
+    def check_local(self, path):
         settings = getattr(getattr(self.server, 'store', None), 'settings', {})
-        check_request(settings, self.server.server_port, self.headers)
+        check_request(settings, self.server.server_port, self.headers, method=self.command, path=path)
 
     def send_bytes(self, data, mime='application/json; charset=utf-8', code=200, headers=None):
         self.send_response(code)
@@ -679,8 +679,8 @@ class Handler(BaseHTTPRequestHandler):
         self.temporary_token = self.temporary_cookie = None
         if hasattr(self, '_cached_body'): del self._cached_body
         try:
-            self.check_local()
             path = unquote(urlsplit(self.path).path)
+            self.check_local(path)
             consent_check = self.command == 'GET' and path == '/api/v1/upload-policy/check'
             if consent_check or (self.command == 'POST' and path == '/api/v1/intakes'):
                 # Reject before reading bytes or creating a temporary session.

@@ -56,6 +56,37 @@ def upload(call, client=0):
     return intake, record
 
 
+@pytest.mark.parametrize('mode', ['local', 'shared_demo'])
+def test_external_link_opens_only_workbench_home(service, mode):
+    server, _, _ = service
+    base = f'http://127.0.0.1:{server.server_port}'
+    if mode == 'shared_demo':
+        server.store.settings['deployment'] = {'mode': mode, 'public_origin': base}
+    client = build_opener(ProxyHandler({}))
+    navigation = {'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate',
+                  'Sec-Fetch-Dest': 'document'}
+    with client.open(Request(base + '/?lang=zh-CN', headers=navigation)) as response:
+        assert response.status == 200
+        assert response.headers.get_content_type() == 'text/html'
+        assert '质控台' in response.read().decode()
+        assert 'Set-Cookie' not in response.headers
+
+    for path, method, changes in [
+        ('/api/v1/data', 'GET', {}),
+        ('/api/v1/intakes', 'POST', {}),
+        ('/', 'POST', {}),
+        ('/', 'GET', {'Sec-Fetch-Dest': 'iframe'}),
+        ('/', 'GET', {'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty'}),
+        ('/', 'GET', {'Sec-Fetch-Mode': ''}),
+        ('/', 'GET', {'Origin': 'https://other.example'}),
+        ('/', 'GET', {'Host': 'other.example'}),
+    ]:
+        request = Request(base + path, method=method, headers={**navigation, **changes})
+        with pytest.raises(HTTPError) as denied:
+            client.open(request)
+        assert denied.value.code == 403, (path, method, changes)
+
+
 def test_upload_private_even_if_bytes_match_other_browser(service):
     server, call, _ = service
     first, a = upload(call)
